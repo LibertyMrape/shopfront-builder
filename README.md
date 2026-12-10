@@ -11,6 +11,8 @@
 ![Tests](https://img.shields.io/badge/tests-74%20unit%20%2B%203%20e2e-22c55e)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
+**[▶ Try the live demo](https://shopfront-builder.vercel.app)**
+
 <img src="docs/screenshots/01-landing.png" width="230" alt="Landing page" />
 <img src="docs/screenshots/07-storefront.png" width="230" alt="Generated storefront" />
 <img src="docs/screenshots/10-pin-confirm.png" width="230" alt="Mobile-money PIN confirmation" />
