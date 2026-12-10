@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 import { TopBar } from "@/components/TopBar";
 import { TEMPLATE_LIST } from "@/lib/generator/templates";
 import { DAY_LABELS } from "@/lib/hours";
@@ -68,7 +69,14 @@ export function Editor({
   const [toast, setToast] = useState<string | null>(justCreated ? "Your shop is ready! Review it, then publish." : null);
   const [copied, setCopied] = useState(false);
 
+  const router = useRouter();
   const published = shop.status === "published";
+
+  useEffect(() => {
+    if (!justCreated) return;
+    const t = setTimeout(() => setToast(null), 3500);
+    return () => clearTimeout(t);
+  }, [justCreated]);
 
   function update(patch: Partial<ShopDraft>) {
     setDraft((d) => ({ ...d, ...patch }));
@@ -95,6 +103,8 @@ export function Editor({
         return false;
       }
       setErrors({});
+      // Draft shops get a fresh slug when renamed — re-render the server-side link + QR.
+      if (body.slug !== shop.slug) router.refresh();
       setShop(body);
       setDirty(false);
       flash("Saved ✓");

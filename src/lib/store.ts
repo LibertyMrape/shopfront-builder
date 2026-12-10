@@ -111,6 +111,11 @@ export const store = {
     transact((db) => {
       const shop = db.shops.find((s) => s.id === id);
       if (!shop) return null;
+      // The public URL follows the name until the shop is published, then it is locked
+      // so printed QR codes and shared links keep working.
+      if (shop.status === "draft" && draft.name !== shop.name) {
+        shop.slug = uniqueSlug(draft.name, (s) => db.shops.some((x) => x.id !== id && x.slug === s));
+      }
       Object.assign(shop, draft, { updatedAt: new Date().toISOString() });
       return shop;
     }),

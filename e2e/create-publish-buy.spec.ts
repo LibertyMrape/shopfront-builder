@@ -16,6 +16,8 @@ test("owner creates and publishes a shop, customer buys, owner sees the order", 
   await page.getByTestId("publish").click();
   await expect(page.getByTestId("status-badge")).toHaveText(/live/i);
   await expect(page.getByTestId("qr-code").locator("svg")).toBeVisible();
+  // renaming a draft moves its URL to the new name
+  await expect(page.getByTestId("shop-url")).toContainText("/s/e2e-fresh-veg");
   const shopUrl = (await page.getByTestId("shop-url").textContent())!.trim();
   expect(shopUrl).toMatch(/\/s\/[a-z0-9-]+$/);
   const shopPath = new URL(shopUrl).pathname;

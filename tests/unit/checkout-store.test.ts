@@ -129,6 +129,17 @@ describe("JSON store", () => {
     expect(await store.updateOrderStatus("other-shop", order.id, "cancelled")).toBeNull();
   });
 
+  it("updates the slug on rename while draft, then locks it once published", async () => {
+    const { store } = await import("@/lib/store");
+    const shop = await store.createShop(draft, "offline");
+    const renamed = await store.updateShop(shop.id, { ...draft, name: "Tendai's Garden" });
+    expect(renamed?.slug).toBe("tendais-garden");
+    await store.setPublished(shop.id, true);
+    const again = await store.updateShop(shop.id, { ...draft, name: "Another Name" });
+    expect(again?.slug).toBe("tendais-garden");
+    expect(again?.name).toBe("Another Name");
+  });
+
   it("serialises concurrent writes without losing data", async () => {
     const { store } = await import("@/lib/store");
     const before = (await store.listShops()).length;
