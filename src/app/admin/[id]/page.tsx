@@ -1,0 +1,61 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import QRCode from "qrcode";
+import { TopBar } from "@/components/TopBar";
+import { isOwner } from "@/lib/owner";
+import { store, toPublicShop } from "@/lib/store";
+import { requestOrigin } from "@/lib/url";
+import { Editor } from "./Editor";
+
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Edit shop" };
+
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ new?: string; source?: string }> };
+
+export default async function AdminPage({ params, searchParams }: Props) {
+  const { id } = await params;
+  const { new: isNew, source } = await searchParams;
+  const shop = await store.getShop(id);
+  if (!shop) notFound();
+  if (!(await isOwner(shop))) return <OwnerRequired />;
+
+  const shopUrl = `${await requestOrigin()}/s/${shop.slug}`;
+  const qrSvg = await QRCode.toString(shopUrl, {
+    type: "svg",
+    margin: 1,
+    errorCorrectionLevel: "M",
+    color: { dark: "#0f172a", light: "#ffffff" },
+  });
+  const orders = await store.listOrders(shop.id);
+
+  return (
+    <Editor
+      initialShop={toPublicShop(shop)}
+      shopUrl={shopUrl}
+      qrSvg={qrSvg}
+      orderCount={orders.length}
+      justCreated={isNew === "1"}
+      generatedBy={source === "openai" ? "openai" : source === "offline" ? "offline" : null}
+    />
+  );
+}
+
+function OwnerRequired() {
+  return (
+    <main className="flex flex-1 flex-col">
+      <TopBar title="Owner access" backHref="/" />
+      <div className="flex flex-1 flex-col items-center justify-center gap-3 px-8 text-center">
+        <span className="text-5xl">🔒</span>
+        <h1 className="text-lg font-bold">This is the owner&apos;s dashboard</h1>
+        <p className="text-sm text-slate-500">
+          Open it from the device that created the shop, or use an owner link. Demo shops can be opened from the home
+          page with &ldquo;Owner view&rdquo;.
+        </p>
+        <Link href="/" className="btn-ghost mt-2">
+          Go home
+        </Link>
+      </div>
+    </main>
+  );
+}
