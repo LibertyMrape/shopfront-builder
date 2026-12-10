@@ -56,10 +56,62 @@ async function readDb(): Promise<Db> {
   }
 }
 
+/* ------------------------------------------------------------------------ *
+ * Postgres backend (used when DATABASE_URL is set, e.g. Neon on Vercel).
+ *
+ * Serverless instances don't share a filesystem, so the hosted demo keeps the
+ * same JSON document in a single Postgres row and uses optimistic concurrency
+ * (a version counter) so concurrent writers from different instances never
+ * overwrite each other. Local dev and tests keep the zero-setup JSON file.
+ * ------------------------------------------------------------------------ */
+const DATABASE_URL = process.env.DATABASE_URL;
+const usePostgres = Boolean(DATABASE_URL) && process.env.STORE !== "file";
+
+type Sql = (strings: TemplateStringsArray, ...values: unknown[]) => Promise<Record<string, unknown>[]>;
+let sqlPromise: Promise<Sql> | null = null;
+
+function sql(): Promise<Sql> {
+  sqlPromise ??= (async () => {
+    const { neon } = await import("@neondatabase/serverless");
+    const q = neon(DATABASE_URL!) as unknown as Sql;
+    await q`CREATE TABLE IF NOT EXISTS shopfront_store (id int PRIMARY KEY, version int NOT NULL, doc jsonb NOT NULL)`;
+    return q;
+  })();
+  return sqlPromise;
+}
+
+async function pgLoad(): Promise<{ db: Db; version: number }> {
+  const q = await sql();
+  let rows = await q`SELECT version, doc FROM shopfront_store WHERE id = 1`;
+  if (rows.length === 0) {
+    const seed: Db =
+      process.env.SEED_ON_EMPTY === "false"
+        ? { version: 1, shops: [], orders: [] }
+        : { version: 1, ...buildSeedData() };
+    await q`INSERT INTO shopfront_store (id, version, doc) VALUES (1, 0, ${JSON.stringify(seed)}::jsonb) ON CONFLICT (id) DO NOTHING`;
+    rows = await q`SELECT version, doc FROM shopfront_store WHERE id = 1`;
+  }
+  return { db: rows[0].doc as Db, version: Number(rows[0].version) };
+}
+
+async function pgTransact<T>(fn: (db: Db) => T | Promise<T>): Promise<T> {
+  const q = await sql();
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const { db, version } = await pgLoad();
+    const result = await fn(db);
+    const updated =
+      await q`UPDATE shopfront_store SET doc = ${JSON.stringify(db)}::jsonb, version = version + 1 WHERE id = 1 AND version = ${version} RETURNING version`;
+    if (updated.length === 1) return result;
+    await new Promise((r) => setTimeout(r, 20 * (attempt + 1) + Math.random() * 30));
+  }
+  throw new Error("Store is busy, please try again.");
+}
+
 let queue: Promise<unknown> = Promise.resolve();
 
 /** Run a read-modify-write transaction, serialised with all other writes. */
 function transact<T>(fn: (db: Db) => T | Promise<T>): Promise<T> {
+  if (usePostgres) return pgTransact(fn);
   const run = queue.then(async () => {
     const db = await readDb();
     const result = await fn(db);
@@ -71,6 +123,7 @@ function transact<T>(fn: (db: Db) => T | Promise<T>): Promise<T> {
 }
 
 async function read<T>(fn: (db: Db) => T): Promise<T> {
+  if (usePostgres) return fn((await pgLoad()).db);
   await queue;
   return fn(await readDb());
 }

@@ -21,6 +21,6 @@ export default defineConfig({
     url: `http://localhost:${PORT}`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
-    env: { DATA_DIR: ".e2e-data" },
+    env: { DATA_DIR: ".e2e-data", STORE: "file" },
   },
 });

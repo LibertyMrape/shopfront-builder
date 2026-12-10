@@ -144,6 +144,7 @@ Everything is optional — copy `.env.example` to `.env.local` to customise.
 | `OPENAI_MODEL` | `gpt-4o-mini` | Model used for generation. |
 | `OPENAI_BASE_URL` | `https://api.openai.com/v1` | Any OpenAI-compatible endpoint. |
 | `AI_PROVIDER` | *(unset)* | Set to `offline` to force the template generator. |
+| `DATABASE_URL` | *(unset)* | Postgres connection string (Neon). When set, data is stored in Postgres instead of the JSON file. `STORE=file` forces the file store. |
 | `DATA_DIR` | `./.data` (`/tmp/shopfront-data` on Vercel) | Folder for `db.json`. |
 | `SEED_ON_EMPTY` | `true` | Set `false` to start with an empty database. |
 | `PUBLIC_BASE_URL` | derived from request | Base URL used in share links and QR codes. |
@@ -164,7 +165,9 @@ Everything is optional — copy `.env.example` to `.env.local` to customise.
 
 ## Deploying to Vercel
 
-The app deploys to Vercel as-is (`npm run build`, no config needed). Note that the JSON store writes to `/tmp` on Vercel, which is **ephemeral per instance** — great for a demo (it re-seeds the demo shops on a cold start), not for production. For a real deployment, replace `src/lib/store.ts` with a database-backed implementation (e.g. Postgres via Drizzle or Prisma, Turso/libSQL, or Vercel KV) — the async repository API was designed for that swap. Set `OPENAI_API_KEY` in the project's environment variables to enable AI generation.
+**Live demo: https://shopfront-builder.vercel.app**
+
+The app deploys to Vercel as-is (`npm run build`, no config needed). Serverless instances don't share a filesystem, so when `DATABASE_URL` is set (e.g. a free Neon Postgres database added from the Vercel Marketplace) the store keeps its JSON document in a single Postgres row with optimistic concurrency (a version counter), so writes from different instances never clobber each other. Without `DATABASE_URL` it uses the local JSON file, which is what dev and tests use. Set `OPENAI_API_KEY` to enable AI generation.
 
 ## Security notes
 
