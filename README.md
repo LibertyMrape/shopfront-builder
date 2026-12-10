@@ -4,7 +4,7 @@
 
 **Describe your small business in one sentence — AI builds a mobile mini-shop with products, prices, checkout and a QR code in under two minutes.**
 
-[![CI](https://github.com/LibertyMurape/shopfront-builder/actions/workflows/ci.yml/badge.svg)](https://github.com/LibertyMurape/shopfront-builder/actions/workflows/ci.yml)
+[![CI](https://github.com/LibertyMrape/shopfront-builder/actions/workflows/ci.yml/badge.svg)](https://github.com/LibertyMrape/shopfront-builder/actions/workflows/ci.yml)
 ![Next.js](https://img.shields.io/badge/Next.js-15-black?logo=next.js)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind-v4-38bdf8?logo=tailwindcss&logoColor=white)
@@ -111,7 +111,7 @@ flowchart LR
 Requires Node.js 20+ (developed on Node 22, Windows 11 and Linux CI).
 
 ```bash
-git clone https://github.com/LibertyMurape/shopfront-builder.git
+git clone https://github.com/LibertyMrape/shopfront-builder.git
 cd shopfront-builder
 npm install
 npm run dev
@@ -191,7 +191,7 @@ Shopfront Builder is an independent, open-source concept for African SMEs and su
 
 **Liberty Murape** — full-stack developer building products for African small businesses.
 
-- GitHub: [@LibertyMurape](https://github.com/LibertyMurape)
+- GitHub: [@LibertyMrape](https://github.com/LibertyMrape)
 
 If this project is useful or interesting to you, a ⭐ helps a lot.
 
