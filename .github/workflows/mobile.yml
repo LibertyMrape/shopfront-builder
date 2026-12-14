@@ -11,9 +11,16 @@ name: Mobile apps
 
 on:
   push:
+    branches: ["**"]
     paths: ["mobile/**", ".github/workflows/mobile.yml"]
+    # Pushing a tag like android-test-1 builds the app and publishes the test
+    # APK as a pre-release download (path filters don't apply to tags).
+    tags: ["android-test-*"]
   pull_request:
     paths: ["mobile/**", ".github/workflows/mobile.yml"]
+  # A release published on GitHub's site with an android-test-* tag gets the APK.
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       version_name:
@@ -33,6 +40,8 @@ jobs:
   android:
     name: Android (Play bundle)
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     defaults:
       run:
         working-directory: mobile
@@ -74,9 +83,23 @@ jobs:
             mobile/android/app/build/outputs/bundle/release/*.aab
             mobile/android/app/build/outputs/apk/debug/*.apk
           retention-days: 30
+      - name: Publish the test APK as a download
+        if: startsWith(github.ref, 'refs/tags/android-test-')
+        working-directory: mobile/android
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/ShopFrontier-test.apk"
+          # Works whether the release was made on GitHub's site or not yet.
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --prerelease \
+              --title "ShopFrontier Android test build ($GITHUB_REF_NAME)" \
+              --notes "Test build for installing on an Android phone outside Google Play. It opens the live ShopFrontier site. Not the store version."
+          gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP/ShopFrontier-test.apk" --repo "$GITHUB_REPOSITORY" --clobber
 
   ios:
     name: iOS (simulator build check)
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
     runs-on: macos-15
     defaults:
       run:
