@@ -87,10 +87,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/ShopFrontier-test.apk"
-          gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/ShopFrontier-test.apk" \
-            --repo "$GITHUB_REPOSITORY" --prerelease \
-            --title "ShopFrontier Android test build ($GITHUB_REF_NAME)" \
-            --notes "Test build for installing on an Android phone outside Google Play. It opens the live ShopFrontier site. Not the store version."
+          # Works whether the release was made on GitHub's site or not yet.
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --prerelease \
+              --title "ShopFrontier Android test build ($GITHUB_REF_NAME)" \
+              --notes "Test build for installing on an Android phone outside Google Play. It opens the live ShopFrontier site. Not the store version."
+          gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP/ShopFrontier-test.apk" --repo "$GITHUB_REPOSITORY" --clobber
 
   ios:
     name: iOS (simulator build check)
