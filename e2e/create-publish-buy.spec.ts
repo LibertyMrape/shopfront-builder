@@ -59,7 +59,7 @@ test("owner creates and publishes a shop, customer buys, owner sees the order", 
   await shopper.getByTestId("pay-ecocash").check();
   await expect(shopper.getByTestId("ecocash-number")).toHaveText("+263 77 000 1111");
   await shopper.getByTestId("place-order").click();
-  await expect(shopper.getByRole("alert")).toContainText(/confirmation code/i);
+  await expect(shopper.getByText("Enter the confirmation code from your EcoCash SMS.")).toBeVisible();
   await shopper.getByLabel("Confirmation code from the SMS").fill("MP241214.1530.A12345");
   await shopper.getByTestId("place-order").click();
 
