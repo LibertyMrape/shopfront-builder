@@ -18,6 +18,9 @@ on:
     tags: ["android-test-*"]
   pull_request:
     paths: ["mobile/**", ".github/workflows/mobile.yml"]
+  # A release published on GitHub's site with an android-test-* tag gets the APK.
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       version_name:
