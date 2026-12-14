@@ -1,7 +1,8 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import type { Order, OrderStatus, PublicShop, Shop, ShopDraft } from "./schema";
+import { shouldSeed } from "./config";
+import { DEFAULT_PAYMENTS, type Order, type OrderStatus, type PublicShop, type Session, type Shop, type ShopDraft, type User } from "./schema";
 import { buildSeedData } from "./seed-data";
 import { uniqueSlug } from "./slug";
 
@@ -14,7 +15,26 @@ import { uniqueSlug } from "./slug";
  * without touching callers. Writes are serialised through an in-process
  * queue and committed atomically (write temp file → rename).
  */
-type Db = { version: 1; shops: Shop[]; orders: Order[] };
+type Db = { version: 1; shops: Shop[]; orders: Order[]; users: User[]; sessions: Session[] };
+
+function emptyDb(): Db {
+  return { version: 1, shops: [], orders: [], users: [], sessions: [] };
+}
+
+function initialDb(): Db {
+  return shouldSeed() ? { ...emptyDb(), ...buildSeedData() } : emptyDb();
+}
+
+/** Bring documents written by older versions up to the current shape. */
+function normalize(db: Db): Db {
+  db.users ??= [];
+  db.sessions ??= [];
+  for (const shop of db.shops) {
+    shop.payments ??= structuredClone(DEFAULT_PAYMENTS);
+    shop.ownerUserId ??= null;
+  }
+  return db;
+}
 
 export function dataFile(): string {
   const dir =
@@ -44,13 +64,10 @@ async function writeDb(db: Db): Promise<void> {
 async function readDb(): Promise<Db> {
   try {
     const raw = await fs.readFile(dataFile(), "utf8");
-    return JSON.parse(raw) as Db;
+    return normalize(JSON.parse(raw) as Db);
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
-    const db: Db =
-      process.env.SEED_ON_EMPTY === "false"
-        ? { version: 1, shops: [], orders: [] }
-        : { version: 1, ...buildSeedData() };
+    const db = initialDb();
     await writeDb(db);
     return db;
   }
@@ -84,14 +101,11 @@ async function pgLoad(): Promise<{ db: Db; version: number }> {
   const q = await sql();
   let rows = await q`SELECT version, doc FROM shopfront_store WHERE id = 1`;
   if (rows.length === 0) {
-    const seed: Db =
-      process.env.SEED_ON_EMPTY === "false"
-        ? { version: 1, shops: [], orders: [] }
-        : { version: 1, ...buildSeedData() };
+    const seed = initialDb();
     await q`INSERT INTO shopfront_store (id, version, doc) VALUES (1, 0, ${JSON.stringify(seed)}::jsonb) ON CONFLICT (id) DO NOTHING`;
     rows = await q`SELECT version, doc FROM shopfront_store WHERE id = 1`;
   }
-  return { db: rows[0].doc as Db, version: Number(rows[0].version) };
+  return { db: normalize(rows[0].doc as Db), version: Number(rows[0].version) };
 }
 
 async function pgTransact<T>(fn: (db: Db) => T | Promise<T>): Promise<T> {
@@ -130,7 +144,7 @@ async function read<T>(fn: (db: Db) => T): Promise<T> {
 
 export function toPublicShop(shop: Shop): PublicShop {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { ownerKey, ...rest } = shop;
+  const { ownerKey, ownerUserId, ...rest } = shop;
   return rest;
 }
 
@@ -142,7 +156,7 @@ export const store = {
 
   getShopBySlug: (slug: string) => read((db) => db.shops.find((s) => s.slug === slug) ?? null),
 
-  createShop: (draft: ShopDraft, source: Shop["source"]) =>
+  createShop: (draft: ShopDraft, source: Shop["source"], ownerUserId: string | null = null) =>
     transact((db) => {
       const now = new Date().toISOString();
       const shop: Shop = {
@@ -150,6 +164,7 @@ export const store = {
         id: randomUUID(),
         slug: uniqueSlug(draft.name, (s) => db.shops.some((x) => x.slug === s)),
         ownerKey: randomBytes(18).toString("base64url"),
+        ownerUserId,
         status: "draft",
         source,
         createdAt: now,
@@ -210,10 +225,70 @@ export const store = {
       return order;
     }),
 
+  listShopsByOwner: (userId: string) =>
+    read((db) =>
+      db.shops.filter((s) => s.ownerUserId === userId).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    ),
+
+  /* -------------------------------- accounts ------------------------------- */
+
+  /** Returns null when the email is already registered. */
+  createUser: (input: { email: string; name: string; passwordHash: string }) =>
+    transact((db) => {
+      const email = input.email.trim().toLowerCase();
+      if (db.users.some((u) => u.email === email)) return null;
+      const user: User = {
+        id: randomUUID(),
+        email,
+        name: input.name.trim(),
+        passwordHash: input.passwordHash,
+        createdAt: new Date().toISOString(),
+      };
+      db.users.push(user);
+      return user;
+    }),
+
+  getUserByEmail: (email: string) =>
+    read((db) => db.users.find((u) => u.email === email.trim().toLowerCase()) ?? null),
+
+  createSession: (session: Session) =>
+    transact((db) => {
+      const now = new Date().toISOString();
+      db.sessions = db.sessions.filter((s) => s.expiresAt > now);
+      db.sessions.push(session);
+      return session;
+    }),
+
+  getSessionUser: (tokenHash: string) =>
+    read((db) => {
+      const session = db.sessions.find((s) => s.tokenHash === tokenHash);
+      if (!session || session.expiresAt <= new Date().toISOString()) return null;
+      return db.users.find((u) => u.id === session.userId) ?? null;
+    }),
+
+  deleteSession: (tokenHash: string) =>
+    transact((db) => {
+      db.sessions = db.sessions.filter((s) => s.tokenHash !== tokenHash);
+    }),
+
+  /** Permanently delete an account with its sessions, shops and those shops' orders. */
+  deleteUser: (userId: string) =>
+    transact((db) => {
+      const shopIds = new Set(db.shops.filter((s) => s.ownerUserId === userId).map((s) => s.id));
+      const before = db.users.length;
+      db.users = db.users.filter((u) => u.id !== userId);
+      db.sessions = db.sessions.filter((s) => s.userId !== userId);
+      db.shops = db.shops.filter((s) => !shopIds.has(s.id));
+      db.orders = db.orders.filter((o) => !shopIds.has(o.shopId));
+      return { deleted: db.users.length < before, shops: shopIds.size };
+    }),
+
   /** Replace the whole database (used by the seed script and tests). */
-  reset: (data: { shops: Shop[]; orders: Order[] }) =>
+  reset: (data: { shops: Shop[]; orders: Order[]; users?: User[]; sessions?: Session[] }) =>
     transact((db) => {
       db.shops = data.shops;
       db.orders = data.orders;
+      db.users = data.users ?? [];
+      db.sessions = data.sessions ?? [];
     }),
 };

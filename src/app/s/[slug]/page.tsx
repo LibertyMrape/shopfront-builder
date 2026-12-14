@@ -27,8 +27,8 @@ export default async function ShopPage({ params }: Props) {
     return (
       <main className="flex flex-1 flex-col items-center justify-center gap-3 px-8 text-center">
         <span className="text-5xl">🚧</span>
-        <h1 className="text-lg font-bold">{shop.name} is opening soon</h1>
-        <p className="text-sm text-slate-500">This shop hasn&apos;t been published yet. Check back shortly!</p>
+        <h1 className="text-lg font-semibold">{shop.name} is opening soon</h1>
+        <p className="text-sm text-zinc-500">This shop hasn&apos;t been published yet. Check back shortly!</p>
         <Link href="/" className="btn-ghost mt-2">
           Shopfront Builder home
         </Link>

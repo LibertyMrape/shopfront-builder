@@ -8,7 +8,7 @@
 ![Next.js](https://img.shields.io/badge/Next.js-15-black?logo=next.js)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind-v4-38bdf8?logo=tailwindcss&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-74%20unit%20%2B%203%20e2e-22c55e)
+![Tests](https://img.shields.io/badge/tests-80%20unit%20%2B%205%20e2e-22c55e)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 **[▶ Try the live demo](https://shopfront-builder.vercel.app)**
@@ -39,20 +39,22 @@ into a working, shareable shop — named, themed, stocked with a priced catalogu
 - 💱 **USD + local currency** (ZiG, ZAR, ZMW, KES, NGN, GHS, UGX, TZS, BWP, MZN, MWK) with an owner-editable exchange rate
 - 📝 **Admin editor** — edit every field, add/remove products & categories, toggle stock, set hours and delivery fees, pick a theme
 - 🚀 **Publish** to a public page at `/s/[slug]` with a **QR code** (downloadable SVG), copyable link and **WhatsApp share**
-- 📦 **Orders dashboard** — revenue stats, filters, and a paid → preparing → ready → completed workflow
+- 📦 **Orders dashboard** — revenue stats, filters, and an awaiting payment → paid → preparing → ready → completed workflow
+- 👤 **Owner accounts** — email and password sign-up, a My shops page, and in-app account deletion
+- 💵 **Payments** — each shop chooses cash and/or EcoCash to its own number; the owner confirms each payment
 
 **For the customer**
 - 📱 Mobile-first storefront with search, category chips, “open now” badge and a sticky cart
 - 🔁 One-tap **USD ↔ local currency** toggle
 - 🛵 Pickup or delivery checkout with server-side price validation
-- 🔐 **Mobile-money PIN confirmation mock** (any PIN approves, `0000` is declined) and an **order reference** (`SF-7K2Q9M`)
+- 💵 Pay in **cash** on collection or delivery, or by **EcoCash** to the shop's number with the SMS confirmation code, and get an **order reference** (`SF-7K2Q9M`)
 - 💬 “Send order on WhatsApp” deep link to the shop owner
 
 **Engineering**
 - Works **with zero API keys** — a deterministic offline generator with 6 business templates powers the demo
 - **OpenAI** used automatically when `OPENAI_API_KEY` is set; output is **validated with zod**, repaired once, and falls back to offline on any failure
 - Strict TypeScript, zod validation on every API boundary, integer-cents money maths
-- 74 Vitest unit tests + Playwright end-to-end test of **create → publish → buy → fulfil**
+- 80 Vitest unit tests + Playwright end-to-end tests of **sign up → create → publish → buy → confirm payment → fulfil** and account deletion
 - GitHub Actions CI: lint, typecheck, unit tests, build, e2e
 
 ## Screenshots
@@ -104,7 +106,9 @@ flowchart LR
 | `src/lib/schema.ts` | zod schemas — the single contract for shops, products, hours, delivery, checkout |
 | `src/lib/generator/` | `offline.ts` (templates + deterministic RNG), `openai.ts` (prompt, zod validation, repair), `regions.ts` (city → country, currency, timezone) |
 | `src/lib/cart.ts`, `money.ts` | integer-cents pricing, rounding of suggested prices, currency formatting |
-| `src/lib/checkout.ts`, `payment.ts` | server-side order pricing and the simulated mobile-money wallet |
+| `src/lib/checkout.ts`, `payment.ts` | server-side order pricing, payment-method checks and order references |
+| `src/lib/auth.ts`, `owner.ts` | owner accounts (scrypt passwords, hashed session tokens) and shop ownership |
+| `mobile/` | Capacitor shell that publishes the website as an App Store and Google Play app |
 | `src/lib/store.ts` | async JSON-file repository (swap-ready for SQLite/Postgres) |
 | `src/app/` | App Router pages and API route handlers |
 
@@ -121,8 +125,8 @@ npm run dev
 
 Open <http://localhost:3000> (use your browser's mobile device mode for the intended experience).
 
-- The first request **auto-seeds 3 demo shops** with sample orders: a Harare grocery, a Lusaka phone-repair shop and a Nairobi fashion boutique.
-- Click **Owner view** next to a demo shop on the home page to open its editor and orders dashboard (demo owner key: `demo`).
+- Create an account from **Build my shop**, then build and publish a shop.
+- With `DEMO_MODE=true`, the first request **auto-seeds 3 demo shops** with sample orders (a Harare grocery, a Lusaka phone-repair shop and a Nairobi fashion boutique), and **Owner view** next to each opens its editor (demo owner key: `demo`). Leave demo mode off for real merchants.
 - Reset the data at any time with `npm run seed`.
 
 | Script | What it does |
@@ -148,7 +152,10 @@ Everything is optional — copy `.env.example` to `.env.local` to customise.
 | `AI_PROVIDER` | *(unset)* | Set to `offline` to force the template generator. |
 | `DATABASE_URL` | *(unset)* | Postgres connection string (Neon). When set, data is stored in Postgres instead of the JSON file. `STORE=file` forces the file store. |
 | `DATA_DIR` | `./.data` (`/tmp/shopfront-data` on Vercel) | Folder for `db.json`. |
-| `SEED_ON_EMPTY` | `true` | Set `false` to start with an empty database. |
+| `SEED_ON_EMPTY` | on in demo mode | Set `true`/`false` to force seeding the demo shops into an empty database. |
+| `DEMO_MODE` | *(unset)* | `true` shows the demo shops and their shared owner links. Never set it for real merchants. |
+| `SUPPORT_EMAIL` | *(unset)* | Contact address on the Support, Privacy and Terms pages. Both app stores require one. |
+| `NEXT_PUBLIC_APP_NAME` | `ShopFrontier` | Name shown in the app and browser tab. |
 | `PUBLIC_BASE_URL` | derived from request | Base URL used in share links and QR codes. |
 | `INSECURE_COOKIES` | *(unset)* | `true` only when serving production over plain HTTP on a non-localhost host. |
 
@@ -173,14 +180,20 @@ The app deploys to Vercel as-is (`npm run build`, no config needed). Serverless 
 
 ## Security notes
 
-- Owner access uses a random per-shop key in an **httpOnly, SameSite=Lax cookie** set when the shop is created, compared in constant time. It is deliberately lightweight — inside a super app, identity would come from the host app's SSO.
+- Owners sign in with email and password. Passwords are stored as **scrypt** hashes; sessions are random tokens in an **httpOnly, SameSite=Lax cookie**, and only a SHA-256 of each token is stored. Sign-in, sign-up and checkout are rate limited per connection.
+- Shops made before accounts existed keep the older per-shop owner-key cookie until they are moved to an account.
+- Deleting an account removes its sessions, shops and those shops' orders.
 - All prices and totals are **recomputed on the server** from the catalogue; the checkout schema is strict and rejects client-supplied totals.
-- Payments are **simulated**. No real money moves and no PINs are stored.
+- The app never handles wallet PINs or card details. Customers pay the shop directly and the owner confirms the payment.
+
+## Mobile apps
+
+`mobile/` wraps the live website in a native shell with [Capacitor](https://capacitorjs.com), so one codebase serves the web, Google Play and the App Store, and web deploys update the apps. See [`mobile/README.md`](mobile/README.md) for builds, signing and store submission.
 
 ## Roadmap
 
-- [ ] Real mobile-money integration behind a provider interface (STK push / USSD prompt)
-- [ ] Super-app SSO and multi-staff accounts
+- [ ] Automatic EcoCash payment confirmation through a merchant API
+- [ ] Password reset by email, multi-staff accounts
 - [ ] Database adapter (Postgres/Turso) and image uploads for products
 - [ ] Live exchange rates with owner override
 - [ ] Order notifications to the owner via WhatsApp Business API / SMS

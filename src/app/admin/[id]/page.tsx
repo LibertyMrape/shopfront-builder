@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Lock } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import QRCode from "qrcode";
@@ -25,7 +26,7 @@ export default async function AdminPage({ params, searchParams }: Props) {
     type: "svg",
     margin: 1,
     errorCorrectionLevel: "M",
-    color: { dark: "#0f172a", light: "#ffffff" },
+    color: { dark: "#18181b", light: "#ffffff" },
   });
   const orders = await store.listOrders(shop.id);
 
@@ -46,13 +47,15 @@ function OwnerRequired() {
     <main className="flex flex-1 flex-col">
       <TopBar title="Owner access" backHref="/" />
       <div className="flex flex-1 flex-col items-center justify-center gap-3 px-8 text-center">
-        <span className="text-5xl">🔒</span>
-        <h1 className="text-lg font-bold">This is the owner&apos;s dashboard</h1>
-        <p className="text-sm text-slate-500">
-          Open it from the device that created the shop, or use an owner link. Demo shops can be opened from the home
-          page with &ldquo;Owner view&rdquo;.
-        </p>
-        <Link href="/" className="btn-ghost mt-2">
+        <span className="grid size-12 place-items-center rounded-full bg-zinc-100 text-zinc-500">
+          <Lock aria-hidden className="size-5" />
+        </span>
+        <h1 className="text-lg font-semibold">This is the owner&apos;s dashboard</h1>
+        <p className="text-sm text-zinc-500">Sign in with the account that owns this shop to edit it.</p>
+        <Link href="/signin?mode=signin&next=/account" className="btn-primary mt-2">
+          Sign in
+        </Link>
+        <Link href="/" className="text-sm text-zinc-500 underline">
           Go home
         </Link>
       </div>

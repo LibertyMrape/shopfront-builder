@@ -35,6 +35,7 @@ export function buildSeedData(now: Date = new Date()): { shops: Shop[]; orders: 
       id: `demo-${i + 1}`,
       slug: slugify(draft.name),
       ownerKey: DEMO_OWNER_KEY,
+      ownerUserId: null,
       status: "published",
       source: "offline",
       createdAt: ts,
@@ -78,7 +79,7 @@ export function buildSeedData(now: Date = new Date()): { shops: Shop[]; orders: 
           code: shop.currency.code,
           amount: usdCentsToLocalCents(priced.totalCents, shop.currency.ratePerUsd),
         },
-        transactionId: `MMSEED${si}${k}`,
+        paymentMethod: "demo",
         status: statuses[k],
         createdAt: new Date(now.getTime() - (k * 7 + si) * 3_600_000).toISOString(),
       });

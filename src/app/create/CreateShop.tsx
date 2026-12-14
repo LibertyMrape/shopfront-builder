@@ -1,5 +1,6 @@
 "use client";
 
+import { Bike, Loader2, Repeat, Sparkles, Store } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { TEMPLATE_LIST } from "@/lib/generator/templates";
@@ -64,12 +65,12 @@ export function CreateShop() {
   if (busy) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-6 px-6 py-16 text-center" aria-live="polite">
-        <div className="relative grid h-24 w-24 place-items-center rounded-3xl bg-indigo-50 text-5xl">
-          <span className="animate-bounce">✨</span>
+        <div className="grid size-14 place-items-center rounded-xl border border-zinc-200 text-[var(--brand)]">
+          <Loader2 aria-hidden className="size-6 animate-spin" />
         </div>
         <div>
-          <p className="text-lg font-bold">Building your shop</p>
-          <p className="mt-1 text-sm text-slate-500">{GENERATING_STEPS[progress]}</p>
+          <p className="text-lg font-semibold">Building your shop</p>
+          <p className="mt-1 text-sm text-zinc-500">{GENERATING_STEPS[progress]}</p>
         </div>
         <div className="w-full space-y-2">
           <div className="shimmer h-4 rounded" />
@@ -91,12 +92,12 @@ export function CreateShop() {
               key={t.type}
               type="button"
               onClick={() => setWizard({ ...wizard, businessType: t.type })}
-              className={`rounded-2xl border-2 p-3 text-left transition ${
-                wizard.businessType === t.type ? "border-indigo-600 bg-indigo-50" : "border-slate-200 hover:border-slate-300"
+              className={`rounded-lg border p-3 text-left transition-colors ${
+                wizard.businessType === t.type ? "border-[var(--brand)] ring-1 ring-[var(--brand)]" : "border-zinc-200 hover:bg-zinc-50"
               }`}
             >
               <span className="text-2xl">{t.emoji}</span>
-              <span className="mt-1 block text-sm font-semibold">{t.label}</span>
+              <span className="mt-1.5 block text-sm font-medium">{t.label}</span>
             </button>
           ))}
         </div>
@@ -149,7 +150,7 @@ export function CreateShop() {
             value={wizard.products}
             onChange={(e) => setWizard({ ...wizard, products: e.target.value })}
           />
-          <p className="mt-2 text-xs text-slate-500">Don&apos;t worry about prices — we&apos;ll suggest them and you can edit.</p>
+          <p className="mt-2 text-xs text-zinc-500">Don&apos;t worry about prices. We&apos;ll suggest them and you can edit.</p>
         </div>
       ),
     },
@@ -160,15 +161,15 @@ export function CreateShop() {
         <div className="space-y-3">
           {(
             [
-              ["pickup", "🏪", "Pickup only"],
-              ["delivery", "🛵", "Delivery only"],
-              ["both", "🔁", "Pickup and delivery"],
+              ["pickup", Store, "Pickup only"],
+              ["delivery", Bike, "Delivery only"],
+              ["both", Repeat, "Pickup and delivery"],
             ] as const
-          ).map(([value, emoji, label]) => (
+          ).map(([value, Icon, label]) => (
             <label
               key={value}
-              className={`flex cursor-pointer items-center gap-3 rounded-2xl border-2 p-3 ${
-                wizard.delivery === value ? "border-indigo-600 bg-indigo-50" : "border-slate-200"
+              className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3 transition-colors ${
+                wizard.delivery === value ? "border-[var(--brand)] ring-1 ring-[var(--brand)]" : "border-zinc-200 hover:bg-zinc-50"
               }`}
             >
               <input
@@ -178,8 +179,8 @@ export function CreateShop() {
                 checked={wizard.delivery === value}
                 onChange={() => setWizard({ ...wizard, delivery: value })}
               />
-              <span className="text-xl">{emoji}</span>
-              <span className="text-sm font-semibold">{label}</span>
+              <Icon aria-hidden className="size-5 text-zinc-500" />
+              <span className="text-sm font-medium">{label}</span>
             </label>
           ))}
           {wizard.delivery !== "pickup" && (
@@ -197,11 +198,11 @@ export function CreateShop() {
 
   return (
     <div className="flex flex-1 flex-col px-5 py-5">
-      <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-1 text-sm font-semibold" role="tablist">
+      <div className="grid grid-cols-2 rounded-lg bg-zinc-100 p-1 text-sm font-medium" role="tablist">
         {(
           [
-            ["describe", "💬 Describe it"],
-            ["wizard", "🧭 Guided (4 steps)"],
+            ["describe", "Describe it"],
+            ["wizard", "Guided, 4 steps"],
           ] as const
         ).map(([m, label]) => (
           <button
@@ -210,7 +211,7 @@ export function CreateShop() {
             aria-selected={mode === m}
             type="button"
             onClick={() => setMode(m)}
-            className={`rounded-lg py-2 transition ${mode === m ? "bg-white shadow-sm" : "text-slate-500"}`}
+            className={`rounded-md py-1.5 transition-colors ${mode === m ? "bg-white text-zinc-900 shadow-xs" : "text-zinc-500 hover:text-zinc-900"}`}
           >
             {label}
           </button>
@@ -218,7 +219,7 @@ export function CreateShop() {
       </div>
 
       {error && (
-        <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">
+        <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
           {error}
         </p>
       )}
@@ -237,28 +238,29 @@ export function CreateShop() {
           <textarea
             id="description"
             data-testid="description"
-            className="input min-h-32 text-base"
+            className="input min-h-32 text-base leading-relaxed"
             placeholder="I sell fresh vegetables and eggs in Harare, delivery on weekends"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             maxLength={600}
           />
-          <p className="mt-4 text-xs font-semibold text-slate-500 uppercase">Try an example</p>
+          <p className="mt-5 text-sm text-zinc-500">Or start from an example</p>
           <div className="mt-2 flex flex-col gap-2">
             {EXAMPLES.map((ex) => (
               <button
                 key={ex}
                 type="button"
                 onClick={() => setDescription(ex)}
-                className="rounded-xl border border-dashed border-slate-300 px-3 py-2 text-left text-sm text-slate-600 hover:border-indigo-400 hover:bg-indigo-50"
+                className="rounded-lg border border-zinc-200 px-3 py-2.5 text-left text-sm text-zinc-700 transition-colors hover:bg-zinc-50"
               >
-                “{ex}”
+                {ex}
               </button>
             ))}
           </div>
           <div className="mt-auto pt-6">
-            <button type="submit" className="btn-primary w-full text-base" disabled={description.trim().length < 10}>
-              ✨ Generate my shop
+            <button type="submit" className="btn-primary h-11 w-full" disabled={description.trim().length < 10}>
+              <Sparkles aria-hidden />
+                Generate my shop
             </button>
           </div>
         </form>
@@ -266,11 +268,11 @@ export function CreateShop() {
         <div className="mt-5 flex flex-1 flex-col">
           <div className="mb-4 flex gap-1.5" aria-label={`Step ${step + 1} of 4`}>
             {wizardSteps.map((_, i) => (
-              <span key={i} className={`h-1.5 flex-1 rounded-full ${i <= step ? "bg-indigo-600" : "bg-slate-200"}`} />
+              <span key={i} className={`h-1 flex-1 rounded-full ${i <= step ? "bg-[var(--brand)]" : "bg-zinc-200"}`} />
             ))}
           </div>
-          <p className="text-xs font-semibold text-slate-500">Step {step + 1} of 4</p>
-          <h2 className="mb-4 text-xl font-bold">{wizardSteps[step].title}</h2>
+          <p className="text-xs text-zinc-500">Step {step + 1} of 4</p>
+          <h2 className="mt-0.5 mb-5 text-xl font-semibold tracking-tight">{wizardSteps[step].title}</h2>
           {wizardSteps[step].body}
           <div className="mt-auto flex gap-3 pt-6">
             {step > 0 && (
@@ -297,7 +299,8 @@ export function CreateShop() {
                   void generate({ mode: "wizard", ...wizard, businessType: wizard.businessType })
                 }
               >
-                ✨ Generate my shop
+                <Sparkles aria-hidden />
+                Generate my shop
               </button>
             )}
           </div>

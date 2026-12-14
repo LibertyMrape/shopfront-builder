@@ -100,6 +100,41 @@ const whatsappSchema = z
   .regex(/^\+?[0-9 ]{9,18}$/, "Use an international number, e.g. +263 77 123 4567")
   .or(z.literal(""));
 
+export const PAYMENT_METHODS = ["cash", "ecocash"] as const;
+export const paymentMethodSchema = z.enum(PAYMENT_METHODS);
+export type PaymentMethod = z.infer<typeof paymentMethodSchema>;
+
+/** How customers can pay this shop. Money goes straight to the merchant, never through the app. */
+export const paymentSettingsSchema = z
+  .object({
+    /** Cash (or card) when the customer collects or receives the order. */
+    cash: z.boolean(),
+    ecocash: z.object({
+      enabled: z.boolean(),
+      /** Merchant code or mobile number customers send money to. */
+      number: z
+        .string()
+        .trim()
+        .max(20)
+        .regex(/^[+0-9 ]*$/, "Digits only, e.g. 0771234567 or a merchant code"),
+      accountName: z.string().trim().max(60),
+    }),
+  })
+  .superRefine((p, ctx) => {
+    if (!p.cash && !p.ecocash.enabled) {
+      ctx.addIssue({ code: "custom", message: "Turn on at least one way to pay", path: ["cash"] });
+    }
+    if (p.ecocash.enabled && p.ecocash.number.replace(/\s/g, "").length < 4) {
+      ctx.addIssue({ code: "custom", message: "Enter your EcoCash number or merchant code", path: ["ecocash", "number"] });
+    }
+  });
+export type PaymentSettings = z.infer<typeof paymentSettingsSchema>;
+
+export const DEFAULT_PAYMENTS: PaymentSettings = {
+  cash: true,
+  ecocash: { enabled: false, number: "", accountName: "" },
+};
+
 /** Everything the AI produces and the owner can edit. */
 export const shopDraftSchema = z
   .object({
@@ -115,6 +150,7 @@ export const shopDraftSchema = z
     hours: hoursSchema,
     delivery: z.array(deliveryOptionSchema).min(1).max(6),
     whatsapp: whatsappSchema,
+    payments: paymentSettingsSchema.default(DEFAULT_PAYMENTS),
   })
   .superRefine((shop, ctx) => {
     const catIds = new Set(shop.categories.map((c) => c.id));
@@ -147,6 +183,8 @@ export type Shop = ShopDraft & {
   id: string;
   slug: string;
   ownerKey: string;
+  /** Account that owns the shop. Null only for legacy and demo shops. */
+  ownerUserId: string | null;
   status: z.infer<typeof shopStatusSchema>;
   source: "openai" | "offline";
   createdAt: string;
@@ -155,9 +193,10 @@ export type Shop = ShopDraft & {
 };
 
 /** Shop as sent to the browser — never leak the owner key. */
-export type PublicShop = Omit<Shop, "ownerKey">;
+export type PublicShop = Omit<Shop, "ownerKey" | "ownerUserId">;
 
-export const ORDER_STATUSES = ["paid", "preparing", "ready", "completed", "cancelled"] as const;
+/** "pending" = placed, payment not yet confirmed by the shop. */
+export const ORDER_STATUSES = ["pending", "paid", "preparing", "ready", "completed", "cancelled"] as const;
 export const orderStatusSchema = z.enum(ORDER_STATUSES);
 export type OrderStatus = z.infer<typeof orderStatusSchema>;
 
@@ -186,7 +225,11 @@ export type Order = {
   totalCents: number;
   /** Local-currency equivalent at the time of order, for display. */
   localTotal: { code: string; amount: number };
-  transactionId: string;
+  /** How the customer said they would pay. Legacy demo orders have "demo". */
+  paymentMethod?: PaymentMethod | "demo";
+  /** EcoCash confirmation code the customer copied from their SMS, if any. */
+  paymentRef?: string;
+  transactionId?: string;
   status: OrderStatus;
   createdAt: string;
 };
@@ -206,7 +249,9 @@ export const checkoutInputSchema = z
       .array(z.object({ productId: z.string().min(1), qty: z.number().int().min(1).max(99) }))
       .min(1, "Your cart is empty")
       .max(50),
-    pin: z.string().regex(/^\d{4}$/, "PIN must be 4 digits"),
+    paymentMethod: paymentMethodSchema,
+    /** EcoCash transaction ID from the confirmation SMS. Required for EcoCash. */
+    paymentRef: z.string().trim().max(40).default(""),
   })
   .strict();
 export type CheckoutInput = z.infer<typeof checkoutInputSchema>;
@@ -227,3 +272,36 @@ export const generateInputSchema = z.discriminatedUnion("mode", [
   }),
 ]);
 export type GenerateInput = z.infer<typeof generateInputSchema>;
+
+/* ------------------------------------------------------------------------ *
+ * Accounts
+ * ------------------------------------------------------------------------ */
+export type User = {
+  id: string;
+  email: string;
+  name: string;
+  passwordHash: string;
+  createdAt: string;
+};
+
+export type Session = {
+  /** SHA-256 of the session token; the token itself only lives in the cookie. */
+  tokenHash: string;
+  userId: string;
+  expiresAt: string;
+};
+
+export const signUpSchema = z
+  .object({
+    name: z.string().trim().min(2, "Please enter your name").max(60),
+    email: z.string().trim().toLowerCase().email("Enter a valid email address").max(120),
+    password: z.string().min(8, "Use at least 8 characters").max(200),
+  })
+  .strict();
+
+export const signInSchema = z
+  .object({
+    email: z.string().trim().toLowerCase().email("Enter a valid email address").max(120),
+    password: z.string().min(1, "Enter your password").max(200),
+  })
+  .strict();
