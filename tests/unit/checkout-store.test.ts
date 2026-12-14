@@ -14,6 +14,7 @@ const shop: Shop = {
   id: "shop-1",
   slug: "veg",
   ownerKey: "secret",
+  ownerUserId: null,
   status: "published",
   source: "offline",
   createdAt: "",
@@ -28,7 +29,12 @@ const validCheckout = {
   deliveryOptionId: "delivery",
   address: "12 Samora Machel Ave",
   items: [{ productId: tomato.id, qty: 2 }],
-  pin: "1234",
+  paymentMethod: "cash",
+};
+
+const ecoShop: Shop = {
+  ...shop,
+  payments: { cash: false, ecocash: { enabled: true, number: "+263 77 000 0000", accountName: "Veg Co" } },
 };
 
 describe("validation schemas", () => {
@@ -47,13 +53,25 @@ describe("validation schemas", () => {
     expect(shopDraftSchema.safeParse({ ...draft, whatsapp: "call me" }).success).toBe(false);
   });
 
-  it("normalises phone numbers and requires a 4-digit PIN at checkout", () => {
+  it("normalises phone numbers and requires a known payment method at checkout", () => {
     const parsed = checkoutInputSchema.parse(validCheckout);
     expect(parsed.phone).toBe("+263771234567");
     expect(parsed.note).toBe("");
-    expect(checkoutInputSchema.safeParse({ ...validCheckout, pin: "12a4" }).success).toBe(false);
+    expect(parsed.paymentRef).toBe("");
+    expect(checkoutInputSchema.safeParse({ ...validCheckout, paymentMethod: "card" }).success).toBe(false);
+    expect(checkoutInputSchema.safeParse({ ...validCheckout, pin: "1234" }).success).toBe(false); // old field is gone
     expect(checkoutInputSchema.safeParse({ ...validCheckout, items: [] }).success).toBe(false);
     expect(checkoutInputSchema.safeParse({ ...validCheckout, totalCents: 1 }).success).toBe(false); // strict: no client totals
+  });
+
+  it("defaults payments to cash and needs a number for EcoCash", () => {
+    const { payments: _omit, ...noPayments } = draft; // eslint-disable-line @typescript-eslint/no-unused-vars
+    expect(shopDraftSchema.parse(noPayments).payments).toEqual({ cash: true, ecocash: { enabled: false, number: "", accountName: "" } });
+    const none = { ...draft, payments: { cash: false, ecocash: { enabled: false, number: "", accountName: "" } } };
+    expect(shopDraftSchema.safeParse(none).success).toBe(false);
+    const noNumber = { ...draft, payments: { cash: false, ecocash: { enabled: true, number: "", accountName: "" } } };
+    expect(shopDraftSchema.safeParse(noNumber).success).toBe(false);
+    expect(shopDraftSchema.safeParse(ecoShop).success).toBe(true);
   });
 
   it("validates both generate modes", () => {
@@ -66,20 +84,32 @@ describe("validation schemas", () => {
 describe("prepareOrder", () => {
   const input = checkoutInputSchema.parse(validCheckout);
 
-  it("prices from the catalogue, not the client, and creates a paid order", () => {
+  it("prices from the catalogue, not the client, and creates an order awaiting payment", () => {
     const outcome = prepareOrder(shop, input, { rand: seq() });
     expect(outcome.ok).toBe(true);
     if (!outcome.ok) return;
     const fee = shop.delivery.find((d) => d.id === "delivery")!.feeCents;
     expect(outcome.order.subtotalCents).toBe(tomato.priceCents * 2);
     expect(outcome.order.totalCents).toBe(tomato.priceCents * 2 + fee);
-    expect(outcome.order.status).toBe("paid");
+    expect(outcome.order.status).toBe("pending");
+    expect(outcome.order.paymentMethod).toBe("cash");
     expect(outcome.order.localTotal.code).toBe("ZWG");
     expect(outcome.order.ref).toMatch(/^SF-/);
   });
 
-  it("declines PIN 0000 with HTTP 402", () => {
-    expect(prepareOrder(shop, { ...input, pin: "0000" })).toMatchObject({ ok: false, status: 402 });
+  it("only accepts payment methods the shop has turned on", () => {
+    expect(prepareOrder(ecoShop, input)).toMatchObject({ ok: false, status: 400 });
+    expect(prepareOrder(shop, { ...input, paymentMethod: "ecocash", paymentRef: "MP123456" })).toMatchObject({
+      ok: false,
+      status: 400,
+    });
+  });
+
+  it("needs the EcoCash confirmation code and keeps it on the order", () => {
+    const eco = { ...input, paymentMethod: "ecocash" as const };
+    expect(prepareOrder(ecoShop, { ...eco, paymentRef: "" })).toMatchObject({ ok: false, status: 400 });
+    const outcome = prepareOrder(ecoShop, { ...eco, paymentRef: "MP231214.1530.A12345" });
+    expect(outcome).toMatchObject({ ok: true, order: { paymentMethod: "ecocash", paymentRef: "MP231214.1530.A12345", status: "pending" } });
   });
 
   it("requires an address for delivery but not pickup", () => {
@@ -100,9 +130,11 @@ describe("JSON store", () => {
   beforeAll(() => {
     dir = mkdtempSync(path.join(tmpdir(), "sfb-store-"));
     process.env.DATA_DIR = dir;
+    process.env.SEED_ON_EMPTY = "true";
   });
   afterAll(() => {
     delete process.env.DATA_DIR;
+    delete process.env.SEED_ON_EMPTY;
     rmSync(dir, { recursive: true, force: true });
   });
 
@@ -140,6 +172,34 @@ describe("JSON store", () => {
     expect(again?.name).toBe("Another Name");
   });
 
+  it("creates accounts with unique emails and deletes them with their shops and orders", async () => {
+    const { store } = await import("@/lib/store");
+    const user = await store.createUser({ email: "Owner@Example.com ", name: "Rudo", passwordHash: "x" });
+    expect(user?.email).toBe("owner@example.com");
+    expect(await store.createUser({ email: "owner@example.com", name: "Other", passwordHash: "y" })).toBeNull();
+    expect((await store.getUserByEmail("OWNER@example.com"))?.id).toBe(user!.id);
+
+    await store.createSession({ tokenHash: "h1", userId: user!.id, expiresAt: new Date(Date.now() + 60_000).toISOString() });
+    await store.createSession({ tokenHash: "old", userId: user!.id, expiresAt: new Date(Date.now() - 1).toISOString() });
+    expect((await store.getSessionUser("h1"))?.id).toBe(user!.id);
+    expect(await store.getSessionUser("old")).toBeNull();
+
+    const mine = await store.createShop(draft, "offline", user!.id);
+    await store.setPublished(mine.id, true);
+    const outcome = prepareOrder((await store.getShop(mine.id))!, checkoutInputSchema.parse(validCheckout));
+    if (!outcome.ok) throw new Error(outcome.error);
+    await store.createOrder(outcome.order);
+    expect(await store.listShopsByOwner(user!.id)).toHaveLength(1);
+    expect(await toPublic(await store.getShop(mine.id))).not.toHaveProperty("ownerUserId");
+
+    const before = (await store.listShops()).length;
+    expect(await store.deleteUser(user!.id)).toEqual({ deleted: true, shops: 1 });
+    expect(await store.getShop(mine.id)).toBeNull();
+    expect(await store.listOrders(mine.id)).toHaveLength(0);
+    expect(await store.getSessionUser("h1")).toBeNull();
+    expect(await store.listShops()).toHaveLength(before - 1);
+  });
+
   it("serialises concurrent writes without losing data", async () => {
     const { store } = await import("@/lib/store");
     const before = (await store.listShops()).length;
@@ -147,6 +207,11 @@ describe("JSON store", () => {
     expect(await store.listShops()).toHaveLength(before + 10);
   });
 });
+
+async function toPublic(shop: Shop | null) {
+  const { toPublicShop } = await import("@/lib/store");
+  return shop ? toPublicShop(shop) : null;
+}
 
 describe("seed data", () => {
   it("builds 3 valid published demo shops with orders", () => {

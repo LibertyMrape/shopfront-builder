@@ -1,0 +1,21 @@
+{
+  "name": "shopfrontier-mobile",
+  "private": true,
+  "version": "1.0.0",
+  "description": "App Store and Google Play shell for the ShopFrontier website.",
+  "scripts": {
+    "sync": "cap sync",
+    "icons": "capacitor-assets generate --iconBackgroundColor '#4f46e5' --splashBackgroundColor '#ffffff'"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.2.0",
+    "@capacitor/app": "9.0.2",
+    "@capacitor/core": "9.2.0",
+    "@capacitor/ios": "9.2.0",
+    "@capacitor/splash-screen": "9.0.2",
+    "@capacitor/status-bar": "9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.0"
+  }
+}

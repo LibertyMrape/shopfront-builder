@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { APP_NAME } from "@/lib/config";
 
 export function TopBar({
   title,
@@ -34,7 +35,7 @@ export function Logo({ className = "" }: { className?: string }) {
       <span className="grid h-8 w-8 place-items-center rounded-lg bg-[var(--brand)] text-white shadow-sm" aria-hidden>
         🏪
       </span>
-      Shopfront Builder
+      {APP_NAME}
     </span>
   );
 }

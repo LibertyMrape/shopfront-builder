@@ -48,11 +48,11 @@ function OwnerRequired() {
       <div className="flex flex-1 flex-col items-center justify-center gap-3 px-8 text-center">
         <span className="text-5xl">🔒</span>
         <h1 className="text-lg font-bold">This is the owner&apos;s dashboard</h1>
-        <p className="text-sm text-slate-500">
-          Open it from the device that created the shop, or use an owner link. Demo shops can be opened from the home
-          page with &ldquo;Owner view&rdquo;.
-        </p>
-        <Link href="/" className="btn-ghost mt-2">
+        <p className="text-sm text-slate-500">Sign in with the account that owns this shop to edit it.</p>
+        <Link href="/signin?mode=signin&next=/account" className="btn-primary mt-2">
+          Sign in
+        </Link>
+        <Link href="/" className="text-sm text-slate-500 underline">
           Go home
         </Link>
       </div>

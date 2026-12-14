@@ -1,6 +1,6 @@
 import { makeHours } from "../hours";
 import { roundSuggestedPrice } from "../money";
-import { shopDraftSchema, type BusinessType, type DeliveryOption, type ShopDraft } from "../schema";
+import { DEFAULT_PAYMENTS, shopDraftSchema, type BusinessType, type DeliveryOption, type ShopDraft } from "../schema";
 import { slugify } from "../slug";
 import { detectRegion } from "./regions";
 import { TEMPLATES, TEMPLATE_LIST, type BusinessTemplate, type TemplateCategory } from "./templates";
@@ -175,6 +175,7 @@ export function generateOfflineDraft(description: string, hints: GenerationHints
     hours: makeHours(template.hours.weekday, template.hours.saturday, template.hours.sunday),
     delivery: deliveryOptions(template, normalized, region.priceFactor, hints.delivery),
     whatsapp: extractWhatsapp(normalized),
+    payments: structuredClone(DEFAULT_PAYMENTS),
   };
   // Fail loudly in development/tests if a template ever drifts from the schema.
   return shopDraftSchema.parse(draft);

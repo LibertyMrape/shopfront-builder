@@ -5,18 +5,38 @@ import { formatAmount, USD } from "@/lib/money";
 import type { Currency, Order, OrderStatus } from "@/lib/schema";
 
 const NEXT_STATUS: Partial<Record<OrderStatus, OrderStatus>> = {
+  pending: "paid",
   paid: "preparing",
   preparing: "ready",
   ready: "completed",
 };
 
 const STATUS_STYLE: Record<OrderStatus, string> = {
+  pending: "bg-rose-100 text-rose-800",
   paid: "bg-sky-100 text-sky-800",
   preparing: "bg-amber-100 text-amber-800",
   ready: "bg-violet-100 text-violet-800",
   completed: "bg-emerald-100 text-emerald-800",
   cancelled: "bg-slate-200 text-slate-600",
 };
+
+const STATUS_LABEL: Record<OrderStatus, string> = {
+  pending: "Awaiting payment",
+  paid: "Paid",
+  preparing: "Preparing",
+  ready: "Ready",
+  completed: "Completed",
+  cancelled: "Cancelled",
+};
+
+const ACTION_LABEL: Partial<Record<OrderStatus, string>> = {
+  paid: "Confirm payment",
+  preparing: "Mark preparing",
+  ready: "Mark ready",
+  completed: "Mark completed",
+};
+
+const OPEN: OrderStatus[] = ["pending", "paid", "preparing", "ready"];
 
 const FILTERS = ["all", "open", "completed"] as const;
 
@@ -34,18 +54,19 @@ export function OrdersBoard({
   const [busy, setBusy] = useState<string | null>(null);
 
   const stats = useMemo(() => {
-    const valid = orders.filter((o) => o.status !== "cancelled");
+    // Revenue only counts orders whose payment the owner has confirmed.
+    const valid = orders.filter((o) => o.status !== "cancelled" && o.status !== "pending");
     const revenue = valid.reduce((s, o) => s + o.totalCents, 0);
     return {
       count: valid.length,
       revenue,
-      open: orders.filter((o) => ["paid", "preparing", "ready"].includes(o.status)).length,
+      open: orders.filter((o) => OPEN.includes(o.status)).length,
       avg: valid.length ? Math.round(revenue / valid.length) : 0,
     };
   }, [orders]);
 
   const visible = orders.filter((o) =>
-    filter === "all" ? true : filter === "completed" ? o.status === "completed" : ["paid", "preparing", "ready"].includes(o.status),
+    filter === "all" ? true : filter === "completed" ? o.status === "completed" : OPEN.includes(o.status),
   );
 
   async function setStatus(order: Order, status: OrderStatus) {
@@ -101,7 +122,9 @@ export function OrdersBoard({
                 </p>
                 <p className="text-xs text-slate-400">{new Date(o.createdAt).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}</p>
               </div>
-              <span className={`rounded-full px-2 py-0.5 text-xs font-semibold capitalize ${STATUS_STYLE[o.status]}`}>{o.status}</span>
+              <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_STYLE[o.status]}`}>
+                {STATUS_LABEL[o.status]}
+              </span>
             </div>
             <ul className="mt-2 space-y-0.5 text-sm">
               {o.items.map((i) => (
@@ -120,6 +143,18 @@ export function OrdersBoard({
               </span>
               <span className="font-bold">{formatAmount(o.totalCents, USD)}</span>
             </div>
+            {(o.paymentMethod === "cash" || o.paymentMethod === "ecocash") && (
+              <p className="mt-1 text-xs text-slate-600" data-testid="order-payment">
+                {o.paymentMethod === "cash" ? (
+                  "💵 Cash on collection or delivery"
+                ) : (
+                  <>
+                    📱 EcoCash · code <span className="font-mono font-semibold">{o.paymentRef}</span>
+                    {o.status === "pending" && " · check it matches your EcoCash SMS"}
+                  </>
+                )}
+              </p>
+            )}
             {o.note && <p className="mt-1 rounded-lg bg-slate-50 p-2 text-xs text-slate-600">“{o.note}”</p>}
             {NEXT_STATUS[o.status] && (
               <div className="mt-3 flex gap-2">
@@ -128,7 +163,7 @@ export function OrdersBoard({
                   disabled={busy === o.id}
                   onClick={() => void setStatus(o, NEXT_STATUS[o.status]!)}
                 >
-                  Mark {NEXT_STATUS[o.status]}
+                  {ACTION_LABEL[NEXT_STATUS[o.status]!]}
                 </button>
                 <button className="btn-ghost py-2" disabled={busy === o.id} onClick={() => void setStatus(o, "cancelled")}>
                   Cancel

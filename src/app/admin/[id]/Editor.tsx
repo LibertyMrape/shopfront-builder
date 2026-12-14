@@ -11,11 +11,12 @@ import type { Category, DeliveryOption, Product, PublicShop, ShopDraft } from "@
 import { whatsappShareLink } from "@/lib/share";
 import { slugify } from "@/lib/slug";
 
-type Tab = "details" | "products" | "hours" | "share";
+type Tab = "details" | "products" | "hours" | "payments" | "share";
 const TABS: [Tab, string][] = [
   ["details", "Details"],
   ["products", "Products"],
   ["hours", "Hours & delivery"],
+  ["payments", "Payments"],
   ["share", "Share"],
 ];
 
@@ -35,6 +36,7 @@ function toDraft(s: PublicShop): ShopDraft {
     hours: s.hours,
     delivery: s.delivery,
     whatsapp: s.whatsapp,
+    payments: s.payments,
   };
 }
 
@@ -200,6 +202,7 @@ export function Editor({
         {tab === "details" && <DetailsTab draft={draft} update={update} />}
         {tab === "products" && <ProductsTab draft={draft} update={update} />}
         {tab === "hours" && <HoursTab draft={draft} update={update} />}
+        {tab === "payments" && <PaymentsTab draft={draft} update={update} />}
         {tab === "share" && (
           <ShareTab
             published={published}
@@ -555,6 +558,88 @@ function ProductsTab({ draft, update }: TabProps) {
           Add
         </button>
       </form>
+    </div>
+  );
+}
+
+function PaymentsTab({ draft, update }: TabProps) {
+  const p = draft.payments;
+  const set = (patch: Partial<ShopDraft["payments"]>) => update({ payments: { ...p, ...patch } });
+  const setEco = (patch: Partial<ShopDraft["payments"]["ecocash"]>) => set({ ecocash: { ...p.ecocash, ...patch } });
+
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-slate-600">
+        Customers pay you directly. New orders show as <strong>Awaiting payment</strong> until you confirm them on the
+        Orders page.
+      </p>
+
+      <label className="card flex items-start gap-3">
+        <input
+          type="checkbox"
+          className="mt-1 accent-[var(--brand)]"
+          checked={p.cash}
+          onChange={(e) => set({ cash: e.target.checked })}
+          data-testid="payments-cash"
+        />
+        <span>
+          <span className="block text-sm font-semibold">💵 Cash</span>
+          <span className="block text-xs text-slate-500">Customers pay when they collect or receive the order.</span>
+        </span>
+      </label>
+
+      <div className="card space-y-3">
+        <label className="flex items-start gap-3">
+          <input
+            type="checkbox"
+            className="mt-1 accent-[var(--brand)]"
+            checked={p.ecocash.enabled}
+            onChange={(e) => setEco({ enabled: e.target.checked })}
+            data-testid="payments-ecocash"
+          />
+          <span>
+            <span className="block text-sm font-semibold">📱 EcoCash</span>
+            <span className="block text-xs text-slate-500">
+              Customers send money to your number and enter the confirmation code from their SMS.
+            </span>
+          </span>
+        </label>
+        {p.ecocash.enabled && (
+          <div className="grid gap-3 pl-7">
+            <div>
+              <label className="label" htmlFor="ecocash-number">
+                EcoCash number or merchant code
+              </label>
+              <input
+                id="ecocash-number"
+                className="input"
+                inputMode="tel"
+                placeholder="+263 77…"
+                value={p.ecocash.number}
+                onChange={(e) => setEco({ number: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="label" htmlFor="ecocash-name">
+                Name customers will see (optional)
+              </label>
+              <input
+                id="ecocash-name"
+                className="input"
+                placeholder="The name registered on EcoCash"
+                value={p.ecocash.accountName}
+                onChange={(e) => setEco({ accountName: e.target.value })}
+              />
+            </div>
+          </div>
+        )}
+      </div>
+
+      {!p.cash && !p.ecocash.enabled && (
+        <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
+          Turn on at least one way to pay, or customers can&apos;t order.
+        </p>
+      )}
     </div>
   );
 }

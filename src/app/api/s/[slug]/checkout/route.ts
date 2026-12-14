@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { allowAttempt, clientIp } from "@/lib/auth";
 import { prepareOrder } from "@/lib/checkout";
 import { jsonError, readJson, zodDetails } from "@/lib/http";
 import { generateOrderRef } from "@/lib/payment";
@@ -7,8 +8,11 @@ import { store } from "@/lib/store";
 
 type Ctx = { params: Promise<{ slug: string }> };
 
-/** POST /api/s/:slug/checkout — public checkout with simulated mobile-money payment. */
+/** POST /api/s/:slug/checkout — public checkout; the order waits for the shop to confirm payment. */
 export async function POST(req: Request, { params }: Ctx) {
+  if (!allowAttempt(`checkout:${clientIp(req)}`, 30)) {
+    return jsonError(429, "Too many orders from this connection. Please wait a few minutes.");
+  }
   const { slug } = await params;
   const shop = await store.getShopBySlug(slug);
   if (!shop) return jsonError(404, "Shop not found");

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isOpenAt, localDayTime, makeHours, summariseHours } from "@/lib/hours";
-import { generateOrderRef, isValidOrderRef, seq, simulateMobileMoneyPayment } from "./helpers";
+import { generateOrderRef, isValidOrderRef, seq } from "./helpers";
 import { slugify, uniqueSlug } from "@/lib/slug";
 
 describe("slugify", () => {
@@ -52,20 +52,7 @@ describe("hours", () => {
   });
 });
 
-describe("simulated mobile money", () => {
-  it("approves any 4-digit PIN except the decline PIN", () => {
-    const ok = simulateMobileMoneyPayment({ phone: "+263771234567", pin: "1234", amountCents: 500, rand: seq() });
-    expect(ok.ok).toBe(true);
-    if (ok.ok) expect(ok.transactionId).toMatch(/^MM[A-Z2-9]{10}$/);
-    const declined = simulateMobileMoneyPayment({ phone: "+263771234567", pin: "0000", amountCents: 500 });
-    expect(declined).toMatchObject({ ok: false });
-  });
-
-  it("rejects malformed PINs and zero amounts", () => {
-    expect(simulateMobileMoneyPayment({ phone: "x", pin: "12", amountCents: 100 }).ok).toBe(false);
-    expect(simulateMobileMoneyPayment({ phone: "x", pin: "1234", amountCents: 0 }).ok).toBe(false);
-  });
-
+describe("order references", () => {
   it("generates readable, valid order references", () => {
     const ref = generateOrderRef(seq());
     expect(isValidOrderRef(ref)).toBe(true);

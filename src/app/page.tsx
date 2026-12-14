@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { Logo } from "@/components/TopBar";
+import { getCurrentUser } from "@/lib/auth";
+import { isDemoMode } from "@/lib/config";
 import { TEMPLATE_LIST } from "@/lib/generator/templates";
 import { DEMO_OWNER_KEY } from "@/lib/seed-data";
+import { SiteFooter } from "@/components/SiteFooter";
 import { store } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -14,12 +17,23 @@ const STEPS = [
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ claim?: string }> }) {
   const { claim } = await searchParams;
-  const shops = (await store.listShops({ publishedOnly: true })).slice(-6).reverse();
+  const demo = isDemoMode();
+  const user = await getCurrentUser();
+  const shops = demo ? (await store.listShops({ publishedOnly: true })).slice(-6).reverse() : [];
 
   return (
     <main className="flex flex-1 flex-col">
       <section className="relative overflow-hidden bg-gradient-to-br from-indigo-600 via-indigo-600 to-violet-600 px-5 pt-6 pb-10 text-white">
-        <Logo className="text-white [&>span]:bg-white/15" />
+        <div className="flex items-center justify-between gap-3">
+          <Logo className="text-white [&>span]:bg-white/15" />
+          <Link
+            href={user ? "/account" : "/signin"}
+            className="rounded-lg border border-white/30 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/10"
+            data-testid="nav-account"
+          >
+            {user ? "My shops" : "Sign in"}
+          </Link>
+        </div>
         <h1 className="mt-8 text-3xl leading-tight font-extrabold tracking-tight">
           Your business online in <span className="text-amber-300">2 minutes</span>.
         </h1>
@@ -31,9 +45,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ c
           <Link href="/create" className="btn bg-white text-indigo-700 shadow-lg hover:bg-indigo-50" data-testid="cta-create">
             ✨ Build my shop
           </Link>
-          <a href="#demo-shops" className="btn border border-white/30 text-white hover:bg-white/10">
-            See examples
-          </a>
+          {demo && (
+            <a href="#demo-shops" className="btn border border-white/30 text-white hover:bg-white/10">
+              See examples
+            </a>
+          )}
         </div>
         <div aria-hidden className="pointer-events-none absolute -right-10 -bottom-12 text-[9rem] opacity-15 select-none">
           🛍️
@@ -72,6 +88,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ c
         </div>
       </section>
 
+      {demo && (
       <section id="demo-shops" className="bg-slate-50 px-5 py-6">
         <h2 className="text-sm font-bold tracking-wide text-slate-500 uppercase">Live demo shops</h2>
         <ul className="mt-3 space-y-3">
@@ -108,10 +125,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ c
           {shops.length === 0 && <li className="text-sm text-slate-500">No shops yet — be the first!</li>}
         </ul>
       </section>
+      )}
 
-      <footer className="mt-auto px-5 py-6 text-center text-xs text-slate-400">
-        Open-source concept for African SMEs &amp; super apps · Payments are simulated
-      </footer>
+      <SiteFooter />
     </main>
   );
 }
