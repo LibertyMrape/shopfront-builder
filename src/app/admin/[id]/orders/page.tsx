@@ -16,7 +16,7 @@ export default async function OrdersPage({ params }: { params: Promise<{ id: str
   const orders = await store.listOrders(id);
 
   return (
-    <main className="flex flex-1 flex-col bg-slate-50" style={{ ["--brand" as string]: shop.theme.primary }}>
+    <main className="flex flex-1 flex-col bg-zinc-50" style={{ ["--brand" as string]: shop.theme.primary }}>
       <TopBar title={`Orders · ${shop.name}`} backHref={`/admin/${id}`} />
       <OrdersBoard shopId={shop.id} currency={shop.currency} initialOrders={orders} />
     </main>

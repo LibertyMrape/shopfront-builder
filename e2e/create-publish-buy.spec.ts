@@ -1,5 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 
+/** Saves a phone-sized picture of each main screen, for design review and store listings. */
+async function shot(page: Page, name: string) {
+  await page.waitForLoadState("networkidle");
+  await page.screenshot({ path: `screenshots/${name}.png` });
+}
+
 /** Create a fresh owner account; "Build my shop" sends signed-out visitors here first. */
 async function signUp(page: Page, name = "Rudo Owner") {
   await expect(page).toHaveURL(/\/signin/);
@@ -12,15 +18,19 @@ async function signUp(page: Page, name = "Rudo Owner") {
 test("owner creates and publishes a shop, customer buys, owner sees the order", async ({ page }) => {
   // 1. Owner signs up, describes the business and lets the AI build the shop
   await page.goto("/");
+  await shot(page, "01-home");
   await page.getByTestId("cta-create").click();
+  await shot(page, "02-sign-up");
   await signUp(page);
   await page.waitForURL(/\/create$/);
+  await shot(page, "03-create");
   await page.getByTestId("description").fill("I sell fresh vegetables and eggs in Harare, delivery on weekends");
   await page.getByRole("button", { name: /generate my shop/i }).click();
 
   await page.waitForURL(/\/admin\/[\w-]+/);
   const adminUrl = new URL(page.url());
   await expect(page.getByTestId("status-badge")).toHaveText(/draft/i);
+  await shot(page, "04-editor");
 
   // 2. Owner tweaks the name, turns on EcoCash, then publishes
   await page.getByLabel("Shop name").fill("E2E Fresh Veg");
@@ -35,17 +45,20 @@ test("owner creates and publishes a shop, customer buys, owner sees the order", 
   const shopUrl = (await page.getByTestId("shop-url").textContent())!.trim();
   expect(shopUrl).toMatch(/\/s\/[a-z0-9-]+$/);
   const shopPath = new URL(shopUrl).pathname;
+  await shot(page, "05-share");
 
   // 3. Customer opens the public shop (fresh context = no owner cookie)
   const customer = await page.context().browser()!.newContext();
   const shopper = await customer.newPage();
   await shopper.goto(shopPath);
   await expect(shopper.getByTestId("shop-name")).toHaveText("E2E Fresh Veg");
+  await shot(shopper, "06-storefront");
 
   await shopper.getByRole("button", { name: "Add Tomatoes" }).click();
   await shopper.getByRole("button", { name: "Add one Tomatoes" }).click();
   await shopper.getByRole("button", { name: /^Add Free-range Eggs/ }).click();
   await shopper.getByTestId("view-cart").click();
+  await shot(shopper, "07-cart");
   await shopper.getByTestId("checkout").click();
 
   // 4. Checkout with home delivery
@@ -58,6 +71,7 @@ test("owner creates and publishes a shop, customer buys, owner sees the order", 
   // 5. Pay by EcoCash: the code from the SMS is required
   await shopper.getByTestId("pay-ecocash").check();
   await expect(shopper.getByTestId("ecocash-number")).toHaveText("+263 77 000 1111");
+  await shot(shopper, "08-checkout");
   await shopper.getByTestId("place-order").click();
   await expect(shopper.getByText("Enter the confirmation code from your EcoCash SMS.")).toBeVisible();
   await shopper.getByLabel("Confirmation code from the SMS").fill("MP241214.1530.A12345");
@@ -66,8 +80,9 @@ test("owner creates and publishes a shop, customer buys, owner sees the order", 
   await shopper.waitForURL(/\/order\/SF-/);
   const ref = (await shopper.getByTestId("order-ref").textContent())!.trim();
   expect(ref).toMatch(/^SF-[A-Z2-9]{6}$/);
-  await expect(shopper.getByText("Order placed")).toBeVisible();
+  await expect(shopper.getByRole("heading", { name: "Order placed" })).toBeVisible();
   await expect(shopper.getByTestId("payment-status")).toContainText(/waiting for the shop to confirm/i);
+  await shot(shopper, "09-order-placed");
 
   // 6. Customer cannot open the admin
   await shopper.goto(adminUrl.pathname);
@@ -80,6 +95,7 @@ test("owner creates and publishes a shop, customer buys, owner sees the order", 
   await expect(card).toContainText("Tariro Moyo");
   await expect(card).toContainText("Awaiting payment");
   await expect(card.getByTestId("order-payment")).toContainText("MP241214.1530.A12345");
+  await shot(page, "10-orders");
   await card.getByRole("button", { name: "Confirm payment" }).click();
   await expect(card).toContainText("Paid");
   await card.getByRole("button", { name: "Mark preparing" }).click();
@@ -88,6 +104,7 @@ test("owner creates and publishes a shop, customer buys, owner sees the order", 
   // 8. The shop is listed on the owner's account page
   await page.goto("/account");
   await expect(page.getByTestId("my-shops")).toContainText("E2E Fresh Veg");
+  await shot(page, "11-account");
 });
 
 test("owner can delete their account and its shops", async ({ page }) => {

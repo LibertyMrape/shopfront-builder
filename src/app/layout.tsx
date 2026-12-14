@@ -1,4 +1,6 @@
 import type { Metadata, Viewport } from "next";
+import { GeistMono } from "geist/font/mono";
+import { GeistSans } from "geist/font/sans";
 import { APP_NAME } from "@/lib/config";
 import "./globals.css";
 
@@ -25,9 +27,9 @@ export const viewport: Viewport = {
  */
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
+    <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable}`}>
       <body>
-        <div className="mx-auto flex min-h-dvh max-w-md flex-col bg-white shadow-xl">{children}</div>
+        <div className="mx-auto flex min-h-dvh max-w-md flex-col bg-white shadow-sm ring-1 ring-zinc-200/70">{children}</div>
       </body>
     </html>
   );

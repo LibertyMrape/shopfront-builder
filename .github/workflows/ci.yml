@@ -33,6 +33,13 @@ jobs:
       - name: End-to-end tests (create → publish → buy)
         run: npm run test:e2e
       - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: screenshots
+          if-no-files-found: ignore
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: playwright-report

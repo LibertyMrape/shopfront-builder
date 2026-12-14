@@ -41,7 +41,7 @@ export function AccountActions({ shopCount }: { shopCount: number }) {
   }
 
   return (
-    <section className="space-y-3 border-t border-slate-100 pt-6">
+    <section className="space-y-3 border-t border-zinc-100 pt-6">
       <button type="button" className="btn-ghost w-full" onClick={signOut} disabled={busy} data-testid="sign-out">
         Sign out
       </button>
@@ -49,14 +49,14 @@ export function AccountActions({ shopCount }: { shopCount: number }) {
       {!confirming ? (
         <button
           type="button"
-          className="w-full py-2 text-sm font-semibold text-red-600"
+          className="btn w-full text-red-600 hover:bg-red-50"
           onClick={() => setConfirming(true)}
           data-testid="delete-account"
         >
           Delete my account
         </button>
       ) : (
-        <div className="rounded-2xl border border-red-200 bg-red-50 p-4">
+        <div className="rounded-xl border border-red-200 bg-red-50/60 p-4">
           <p className="text-sm font-semibold text-red-800">Delete your account for good?</p>
           <p className="mt-1 text-sm text-red-700">
             This removes your sign-in{shopCount > 0 ? `, your ${shopCount} shop${shopCount === 1 ? "" : "s"} and their orders` : ""}.

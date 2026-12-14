@@ -45,8 +45,12 @@ export function AuthForm({ next, initialMode }: { next: string; initialMode: Mod
   const isSignup = mode === "signup";
 
   return (
-    <div className="flex-1 px-5 py-6">
-      <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-1 text-sm font-semibold" role="tablist">
+    <div className="flex-1 px-5 pt-8 pb-6">
+      <h1 className="text-2xl font-semibold tracking-tight">{isSignup ? "Create your account" : "Welcome back"}</h1>
+      <p className="mt-1 text-sm text-zinc-500">
+        {isSignup ? "You need an account to build and manage a shop." : "Sign in to manage your shops and orders."}
+      </p>
+      <div className="mt-6 grid grid-cols-2 rounded-lg bg-zinc-100 p-1 text-sm font-medium" role="tablist">
         {(["signup", "signin"] as const).map((m) => (
           <button
             key={m}
@@ -58,14 +62,14 @@ export function AuthForm({ next, initialMode }: { next: string; initialMode: Mod
               setError(null);
               setFieldErrors({});
             }}
-            className={`rounded-lg py-2 transition ${mode === m ? "bg-white shadow-sm" : "text-slate-500"}`}
+            className={`rounded-md py-1.5 transition-colors ${mode === m ? "bg-white text-zinc-900 shadow-xs" : "text-zinc-500 hover:text-zinc-900"}`}
           >
             {m === "signup" ? "Create account" : "Sign in"}
           </button>
         ))}
       </div>
 
-      <form onSubmit={submit} className="mt-6 space-y-4" noValidate>
+      <form onSubmit={submit} className="mt-6 space-y-5" noValidate>
         {isSignup && (
           <div>
             <label htmlFor="name" className="label">
@@ -79,7 +83,7 @@ export function AuthForm({ next, initialMode }: { next: string; initialMode: Mod
               onChange={(e) => setName(e.target.value)}
               required
             />
-            {fieldErrors.name && <p className="mt-1 text-xs text-red-600">{fieldErrors.name}</p>}
+            {fieldErrors.name && <p className="mt-1.5 text-xs text-red-600">{fieldErrors.name}</p>}
           </div>
         )}
         <div>
@@ -96,7 +100,7 @@ export function AuthForm({ next, initialMode }: { next: string; initialMode: Mod
             onChange={(e) => setEmail(e.target.value)}
             required
           />
-          {fieldErrors.email && <p className="mt-1 text-xs text-red-600">{fieldErrors.email}</p>}
+          {fieldErrors.email && <p className="mt-1.5 text-xs text-red-600">{fieldErrors.email}</p>}
         </div>
         <div>
           <label htmlFor="password" className="label">
@@ -111,28 +115,28 @@ export function AuthForm({ next, initialMode }: { next: string; initialMode: Mod
             onChange={(e) => setPassword(e.target.value)}
             required
           />
-          {isSignup && !fieldErrors.password && <p className="mt-1 text-xs text-slate-500">At least 8 characters.</p>}
-          {fieldErrors.password && <p className="mt-1 text-xs text-red-600">{fieldErrors.password}</p>}
+          {isSignup && !fieldErrors.password && <p className="mt-1.5 text-xs text-zinc-500">At least 8 characters.</p>}
+          {fieldErrors.password && <p className="mt-1.5 text-xs text-red-600">{fieldErrors.password}</p>}
         </div>
 
         {error && (
-          <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
+          <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
             {error}
           </p>
         )}
 
-        <button type="submit" className="btn-primary w-full" disabled={busy} data-testid="auth-submit">
+        <button type="submit" className="btn-primary h-11 w-full" disabled={busy} data-testid="auth-submit">
           {busy ? "Please wait…" : isSignup ? "Create account" : "Sign in"}
         </button>
 
         {isSignup && (
-          <p className="text-center text-xs text-slate-500">
+          <p className="text-center text-xs text-zinc-500">
             By creating an account you agree to our{" "}
-            <Link href="/terms" className="underline">
+            <Link href="/terms" className="font-medium text-zinc-700 underline underline-offset-2">
               Terms
             </Link>{" "}
             and{" "}
-            <Link href="/privacy" className="underline">
+            <Link href="/privacy" className="font-medium text-zinc-700 underline underline-offset-2">
               Privacy Policy
             </Link>
             .

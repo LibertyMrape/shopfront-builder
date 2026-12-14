@@ -1,5 +1,6 @@
 "use client";
 
+import { Banknote, Bike, ShoppingCart, Smartphone, Store } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -72,7 +73,7 @@ export function Checkout({ shop }: { shop: PublicShop }) {
       <main className="flex flex-1 flex-col" style={style}>
         <TopBar title="Checkout" backHref={`/s/${shop.slug}`} />
         <div className="flex flex-1 flex-col items-center justify-center gap-3 px-8 text-center">
-          <span className="text-5xl">🛒</span>
+          <span className="grid size-12 place-items-center rounded-full bg-zinc-100 text-zinc-500"><ShoppingCart aria-hidden className="size-5" /></span>
           <p className="font-semibold">Your cart is empty</p>
           <Link href={`/s/${shop.slug}`} className="btn-primary">
             Browse {shop.name}
@@ -83,7 +84,7 @@ export function Checkout({ shop }: { shop: PublicShop }) {
   }
 
   return (
-    <main className="flex flex-1 flex-col bg-slate-50" style={style}>
+    <main className="flex flex-1 flex-col bg-zinc-50" style={style}>
       <TopBar
         title="Checkout"
         backHref={`/s/${shop.slug}`}
@@ -92,7 +93,7 @@ export function Checkout({ shop }: { shop: PublicShop }) {
       />
       <form onSubmit={placeOrder} className="flex flex-1 flex-col gap-4 px-4 py-4 pb-32">
         <section className="card">
-          <h2 className="mb-2 text-sm font-bold">Order from {shop.name}</h2>
+          <h2 className="mb-2 text-sm font-semibold">Order from {shop.name}</h2>
           <ul className="space-y-1 text-sm">
             {priced.items.map((i) => (
               <li key={i.productId} className="flex justify-between gap-2">
@@ -103,16 +104,16 @@ export function Checkout({ shop }: { shop: PublicShop }) {
               </li>
             ))}
           </ul>
-          <dl className="mt-3 space-y-1 border-t border-slate-100 pt-3 text-sm">
-            <div className="flex justify-between text-slate-600">
+          <dl className="mt-3 space-y-1 border-t border-zinc-100 pt-3 text-sm">
+            <div className="flex justify-between text-zinc-600">
               <dt>Subtotal</dt>
               <dd>{price(priced.subtotalCents)}</dd>
             </div>
-            <div className="flex justify-between text-slate-600">
+            <div className="flex justify-between text-zinc-600">
               <dt>{delivery?.kind === "delivery" ? "Delivery" : "Pickup"}</dt>
               <dd>{priced.deliveryCents ? price(priced.deliveryCents) : "Free"}</dd>
             </div>
-            <div className="flex justify-between text-base font-extrabold">
+            <div className="flex justify-between pt-1 text-base font-semibold">
               <dt>Total</dt>
               <dd data-testid="total">{price(priced.totalCents)}</dd>
             </div>
@@ -120,12 +121,12 @@ export function Checkout({ shop }: { shop: PublicShop }) {
         </section>
 
         <section className="card space-y-3">
-          <h2 className="text-sm font-bold">How would you like it?</h2>
+          <h2 className="text-sm font-semibold">How would you like it?</h2>
           {shop.delivery.map((d) => (
             <label
               key={d.id}
-              className={`flex cursor-pointer items-center gap-3 rounded-xl border-2 p-3 ${
-                form.deliveryOptionId === d.id ? "border-[var(--brand)]" : "border-slate-200"
+              className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3 transition-colors ${
+                form.deliveryOptionId === d.id ? "border-[var(--brand)] ring-1 ring-[var(--brand)]" : "border-zinc-200 hover:bg-zinc-50"
               }`}
             >
               <input
@@ -135,10 +136,10 @@ export function Checkout({ shop }: { shop: PublicShop }) {
                 onChange={() => setForm({ ...form, deliveryOptionId: d.id })}
                 className="accent-[var(--brand)]"
               />
-              <span className="text-xl">{d.kind === "pickup" ? "🏪" : "🛵"}</span>
+              {d.kind === "pickup" ? <Store aria-hidden className="size-5 text-zinc-500" /> : <Bike aria-hidden className="size-5 text-zinc-500" />}
               <span className="flex-1">
-                <span className="block text-sm font-semibold">{d.label}</span>
-                <span className="block text-xs text-slate-500">{d.eta}</span>
+                <span className="block text-sm font-medium">{d.label}</span>
+                <span className="block text-xs text-zinc-500">{d.eta}</span>
               </span>
               <span className="text-sm font-semibold">{d.feeCents ? price(d.feeCents) : "Free"}</span>
             </label>
@@ -160,7 +161,7 @@ export function Checkout({ shop }: { shop: PublicShop }) {
         </section>
 
         <section className="card space-y-3">
-          <h2 className="text-sm font-bold">Your details</h2>
+          <h2 className="text-sm font-semibold">Your details</h2>
           <div>
             <label className="label" htmlFor="customerName">
               Name
@@ -197,12 +198,12 @@ export function Checkout({ shop }: { shop: PublicShop }) {
         </section>
 
         <section className="card space-y-3">
-          <h2 className="text-sm font-bold">How will you pay?</h2>
+          <h2 className="text-sm font-semibold">How will you pay?</h2>
           {methods.map((m) => (
             <label
               key={m}
-              className={`flex cursor-pointer items-center gap-3 rounded-xl border-2 p-3 ${
-                form.paymentMethod === m ? "border-[var(--brand)]" : "border-slate-200"
+              className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3 transition-colors ${
+                form.paymentMethod === m ? "border-[var(--brand)] ring-1 ring-[var(--brand)]" : "border-zinc-200 hover:bg-zinc-50"
               }`}
             >
               <input
@@ -213,10 +214,10 @@ export function Checkout({ shop }: { shop: PublicShop }) {
                 className="accent-[var(--brand)]"
                 data-testid={`pay-${m}`}
               />
-              <span className="text-xl">{m === "cash" ? "💵" : "📱"}</span>
+              {m === "cash" ? <Banknote aria-hidden className="size-5 text-zinc-500" /> : <Smartphone aria-hidden className="size-5 text-zinc-500" />}
               <span className="flex-1">
-                <span className="block text-sm font-semibold">{m === "cash" ? "Cash" : "EcoCash"}</span>
-                <span className="block text-xs text-slate-500">
+                <span className="block text-sm font-medium">{m === "cash" ? "Cash" : "EcoCash"}</span>
+                <span className="block text-xs text-zinc-500">
                   {m === "cash"
                     ? delivery?.kind === "delivery"
                       ? "Pay when your order arrives"
@@ -227,14 +228,14 @@ export function Checkout({ shop }: { shop: PublicShop }) {
             </label>
           ))}
           {form.paymentMethod === "ecocash" && (
-            <div className="rounded-xl bg-slate-50 p-3 text-sm">
+            <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-sm">
               <p>
                 Send <strong>{price(priced.totalCents)}</strong> by EcoCash to{" "}
                 <strong data-testid="ecocash-number">{payments.ecocash.number}</strong>
                 {payments.ecocash.accountName ? ` (${payments.ecocash.accountName})` : ""}.
               </p>
               {shop.currency.code !== "USD" && mode !== "LOCAL" && (
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="mt-1 text-xs text-zinc-500">
                   That&apos;s about {formatPrice(priced.totalCents, "LOCAL", shop.currency)}.
                 </p>
               )}
@@ -249,19 +250,19 @@ export function Checkout({ shop }: { shop: PublicShop }) {
                 value={form.paymentRef}
                 onChange={(e) => setForm({ ...form, paymentRef: e.target.value })}
               />
-              <p className="mt-1 text-xs text-slate-500">The shop checks this code before preparing your order.</p>
+              <p className="mt-1 text-xs text-zinc-500">The shop checks this code before preparing your order.</p>
             </div>
           )}
         </section>
 
         {error && (
-          <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
+          <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
             {error}
           </p>
         )}
 
-        <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-md border-t border-slate-200 bg-white p-3">
-          <button type="submit" className="btn-primary w-full text-base" data-testid="place-order" disabled={placing}>
+        <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-md border-t border-zinc-200 bg-white p-3">
+          <button type="submit" className="btn-primary h-11 w-full" data-testid="place-order" disabled={placing}>
             {placing ? "Placing order…" : `Place order · ${price(priced.totalCents)}`}
           </button>
         </div>
